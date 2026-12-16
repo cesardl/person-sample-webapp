@@ -23,5 +23,6 @@ EXPOSE 8080
 # Run on cesardl-bridge-network alongside mysql-v8, published on 8080.
 # No --restart policy: this is started on demand, not meant to come back
 # on its own after a Docker/host restart.
+#   docker build -t person-sample-webapp:1.1.0 -t person-sample-webapp:latest .
 #   docker run -d --name person-sample-webapp --network cesardl-bridge-network \
-#     -p 8080:8080 person-sample-webapp:local
+#     -p 8080:8080 person-sample-webapp:1.1.0
