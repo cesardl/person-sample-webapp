@@ -9,7 +9,7 @@
           p:location="/WEB-INF/jdbc.properties"/>
 
     <bean id="dataSource"
-          class="org.apache.tomcat.dbcp.dbcp.BasicDataSource"
+          class="org.apache.tomcat.dbcp.dbcp2.BasicDataSource"
           destroy-method="close"
           p:driverClassName="${jdbc.driverClassName}"
           p:url="${jdbc.url}"

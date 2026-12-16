@@ -1,7 +1,9 @@
 # Build the WAR on the host first (mvn clean package) — this image only
 # runs it, it doesn't build it, so it stays thin and doesn't need Maven,
 # the JDK, or your M2 repo baked in.
-FROM tomcat:11.0-jdk21-temurin
+# Keep the Tomcat version in sync with <tomcat.version> in pom.xml
+# (tomcat-dbcp is provided by this image).
+FROM tomcat:11.0.30-jre21
 
 RUN rm -rf /usr/local/tomcat/webapps/*
 # Filename becomes the context path on Tomcat's auto-deploy, matching the
