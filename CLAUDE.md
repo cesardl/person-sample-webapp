@@ -4,42 +4,66 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project overview
 
-A small Spring MVC + Hibernate CRUD sample app for managing `Person` records (name, gender, date of birth). It originated from a 2009 Netbeans/Glassfish tutorial ("Simple CRUD - SpringMVC & Hibernate3") and has been incrementally upgraded in place since (Spring 3.2 → 6.2, Hibernate 3 → 6, Java 8 → 21, mysql-connector 5 → 9 — see git log). There is no business logic beyond basic CRUD; treat this as a reference/training app, not a product.
+A small Spring MVC + Hibernate CRUD sample app for managing `Person` records (name, gender, date of birth). It originated from a 2009 Netbeans/Glassfish tutorial ("Simple CRUD - SpringMVC & Hibernate3") and has been incrementally upgraded in place since (Spring 3.2 → 7.1, Hibernate 3 → 7.4, Java 8 → 21, mysql-connector 5 → 26.x — see git log). There is no business logic beyond basic CRUD; treat this as a reference/training app, not a product.
+
+Stack: Spring Framework 7.1 (plain framework, imported via `spring-framework-bom` — **no Spring Boot**; the enforcer bans `org.springframework.boot`), Hibernate ORM 7.4, Jakarta EE 11 (Servlet 6.1, JSTL 3.0), Tomcat 11, MySQL 8, SLF4J 2 → reload4j, JUnit Jupiter 6 + AssertJ + `MockMvcTester`.
 
 ## Build, test, run
 
-JDK 21 is required (`maven.compiler.release=21` in `pom.xml`) but is **not** the default JDK on this machine — the environment's `JAVA_HOME` points at JDK 11. Point Maven at a JDK 21 install (e.g. `C:\Program Files\Java\jdk-21`) before building.
+JDK 21 and Maven 3.9+ are required, enforced by `maven-enforcer-plugin` (`requireJavaVersion [21,)`, `requireMavenVersion [3.9.0,)`, plus `bannedDependencies` and `dependencyConvergence`). JDK 21 is **not** the default JDK on this machine — the environment's `JAVA_HOME` points at JDK 11. Point Maven at a JDK 21 install (e.g. `C:\Program Files\Java\jdk-21`) before building. The local Maven repo is a custom `E:\M2_REPO` configured in the global `settings.xml`; don't override it.
 
-- Build + full verify (what CI runs): `mvn clean verify`
-- Compile only: `mvn compile`
+- Build + full verify: `mvn clean verify` (use `clean` after dependency changes — stale classes can hide API removals)
 - Run all tests: `mvn test`
-- Run a single test class: `mvn test -Dtest=PersonControllersTest`
 - Run a single test method: `mvn test -Dtest=PersonControllersTest#indexTest`
 - Package the WAR: `mvn clean package` → `target/person-sample-webapp.war`
-- JaCoCo coverage runs automatically during `verify` (bound to `prepare-package`); report lands in `target/site/jacoco/`.
+- JaCoCo coverage runs during `verify` (bound to `prepare-package`); report lands in `target/site/jacoco/`.
+- The compiler runs with `-Xlint:unchecked -Xlint:deprecation`; keep the build free of deprecation warnings.
+- `mvn dependency:analyze` reports several "unused declared" dependencies that are false positives — they're used only from the XML contexts, `web.xml`, JSPs or at runtime (`spring-webmvc`, `spring-tx`, `spring-orm`, `tomcat-dbcp`, JSTL, `slf4j-reload4j`, `mysql-connector-j`, `junit-jupiter-engine`). Don't remove them.
 
-### Database
+### Database (test prerequisite)
 
-There is no in-memory DB and no mocking of Hibernate/Spring — `PersonControllersTest` boots the real Spring `applicationContext.xml` and talks to an actual MySQL instance. Before building or testing:
+There is no in-memory DB and no mocking of Hibernate/Spring — `PersonControllersTest` boots the real `applicationContext.xml` + `dispatcher-servlet.xml` and talks to an actual MySQL instance. Before building or testing:
 
 1. Load `database/ddl_dml.sql` into MySQL — it drops/recreates the `crud` database, creates `tbl_person`, and inserts sample rows.
-2. Make sure MySQL is reachable at the coordinates in `src/main/webapp/WEB-INF/jdbc.properties` (currently `jdbc:mysql://localhost:3312/crud`, user `travis`, no password) — a local MySQL 8 Docker container mapped to that port works; grant the `travis` user access to the `crud` schema after loading the DDL.
+2. Make sure MySQL is reachable at the coordinates in `src/main/webapp/WEB-INF/jdbc.properties` (`jdbc:mysql://localhost:3312/crud`, user `travis`, no password) — here that's the `mysql-v8` Docker container published on 3312; grant the `travis` user access to the `crud` schema after loading the DDL.
 
 ### Running the app
 
-Packaged as a WAR with no embedded server plugin in `pom.xml`. Locally it's launched via the IntelliJ SmartTomcat plugin (config under `.smarttomcat/person/`), serving on port 8282. Without SmartTomcat, deploy the WAR to any Servlet 6.1 container.
+Packaged as a WAR with no embedded server. Two ways to run it:
+
+- **Docker** (`Dockerfile`, `tomcat:11.0.x-jre21` base): build the WAR, then `docker build -t person-sample-webapp:<version> -t person-sample-webapp:latest .` and run the versioned tag on `cesardl-bridge-network` with `-p 8080:8080` (no `--restart` policy — it's started on demand). The image sets `JDBC_URL` to `mysql-v8:3306`, which overrides `jdbc.url` from `jdbc.properties` (Spring resolves placeholders against environment variables first). App URL: `http://localhost:8080/TrainingSpringMVC/index.html`.
+- **IntelliJ SmartTomcat** (config under `.smarttomcat/person/`), serving on port 8282, against a local Tomcat 11.
 
 ## Architecture
 
 Classic Spring MVC + Hibernate 3-tier CRUD, wired almost entirely through XML (no `@Configuration`, no Spring Boot):
 
-- `web.xml` loads `applicationContext.xml` as the **root** context (datasource, Hibernate `SessionFactory`, transaction manager, service/DAO beans) via `ContextLoaderListener`, and maps `DispatcherServlet` to `*.html`. The dispatcher loads `dispatcher-servlet.xml` for the view resolver and per-URL controller beans.
-- **Controllers** (`controller/`): one class per URL, each a plain `@Controller` with a `@GetMapping`/`@PostMapping` method (e.g. `ViewPersonController#handleRequest` is `@GetMapping("view.html")`), still wired via explicit `<bean>` declarations in `dispatcher-servlet.xml` (there's no `<context:component-scan>`). `@RequestParam` names are given explicitly (e.g. `@RequestParam("personId")`) since the compiler isn't built with `-parameters`. Routing is handled entirely by `<mvc:annotation-driven/>`'s `RequestMappingHandlerMapping` — there's no `BeanNameUrlHandlerMapping` and bean `name`/`id` have no routing significance.
+- `web.xml` (Servlet 6.1 schema) loads `applicationContext.xml` as the **root** context (datasource, Hibernate `SessionFactory`, transaction manager, service/DAO beans) via `ContextLoaderListener`, and maps `DispatcherServlet` to `*.html`. The dispatcher loads `dispatcher-servlet.xml` for the view resolver and per-URL controller beans. XML schema locations are unversioned (`spring-beans.xsd`).
+- **DataSource**: `org.apache.tomcat.dbcp.dbcp2.BasicDataSource`. `tomcat-dbcp` is `provided` — Tomcat 11 ships it in `lib/`.
+- **Controllers** (`controller/`): one class per URL, each a plain `@Controller` with a `@GetMapping`/`@PostMapping` method (e.g. `ViewPersonController#handleRequest` is `@GetMapping("view.html")`), still wired via explicit `<bean>` declarations in `dispatcher-servlet.xml` (there's no `<context:component-scan>`). `@RequestParam` names are given explicitly (e.g. `@RequestParam("personId")`) since the compiler isn't built with `-parameters`. Routing is handled entirely by `<mvc:annotation-driven/>`'s `RequestMappingHandlerMapping`. The `<mvc:*>` XML namespace is **deprecated as of Spring 7.1** (one `MvcNamespaceHandler` WARN at startup); it's kept deliberately — migrating means moving the MVC config to Java `@EnableWebMvc`.
 - **Service layer** (`service/`): `PersonService`/`PersonServiceImpl`. Transaction boundaries are declared in `applicationContext.xml` via `TransactionProxyFactoryBean` (read-only for `get*`, required for everything else) — not via `@Transactional`. `PersonService` keeps its interface because this proxy is a JDK dynamic proxy and needs one.
-- **DAO layer** (`dao/`): `PersonDAOHib` (no separate interface — it's the sole implementation and isn't proxied, so there was nothing an interface bought here) talks to Hibernate directly through an injected `SessionFactory` (no Spring Data, no generic repository).
-- **Model** (`model/Person.java`): the single JPA entity, mapped to `tbl_person` and discovered via Hibernate `packagesToScan` (no `hibernate.cfg.xml`).
-- **Views**: JSPs under `src/main/webapp/WEB-INF/jsp/`, resolved by `InternalResourceViewResolver`. `index.jsp` paginates results using Spring's `PagedListHolder`, which is stored in the HTTP session under the `personList` attribute. Both `IndexController` and `DeletePersonController` read and mutate this session-held pager directly — keep the two in sync if you touch list/pagination/delete behavior.
+- **DAO layer** (`dao/`): `PersonDAOHib` talks to Hibernate directly through an injected `SessionFactory`, using the JPA-style `Session` API (`find`, `merge`, `remove`, `createSelectionQuery`) — the Hibernate-native `get`/`saveOrUpdate`/`delete` are deprecated or removed in Hibernate 7. `merge()` returns a separate managed instance, so `savePerson` copies the generated id back onto the caller's object.
+- **Model** (`model/Person.java`): the single JPA entity, mapped to `tbl_person` and discovered via Hibernate `packagesToScan` (no `hibernate.cfg.xml`; the MySQL dialect is auto-detected). The form posts the date as `dob_` (`dd-MM-yyyy`), bound through `setDob_(String)`.
+- **Views**: JSPs under `src/main/webapp/WEB-INF/jsp/`, resolved by `InternalResourceViewResolver`. `index.jsp` paginates with `PersonPage` (a small in-memory pager that replaced Spring's `PagedListHolder`, deprecated for removal since 7.0.3); `IndexController` rebuilds it from the DB on every request and keeps only the current page number in the HTTP session.
 
-## CI
+## Logging
 
-`.travis.yml` runs `mvn clean verify` then, on `master`, `sonar-scanner` against SonarCloud (project key `org.sanmarcux.samples.mysql.person`, config in `sonar-project.properties`). Travis seeds its MySQL instance from `database/ddl_dml.sql` before the build.
+SLF4J 2 bound to reload4j (the maintained Log4j 1.2 fork), configured by `src/main/resources/log4j.properties`. Spring (via commons-logging 1.3) and Hibernate (via jboss-logging) both end up there. Root logger is `DEBUG`; `org.hibernate`, `org.springframework.orm.jpa.hibernate` and `org.springframework.jndi` are raised to `INFO` (the JNDI one hides expected `NameNotFoundException` probes during placeholder resolution).
+
+## Versions to keep aligned
+
+- `<tomcat.version>` in `pom.xml` (for `tomcat-dbcp`) ↔ the `FROM tomcat:<version>-jre21` tag in `Dockerfile`.
+- Spring Framework 7.x `spring-test` needs JUnit Jupiter 6.x (managed via `junit-bom`).
+- Spring 7.1 targets Hibernate ORM 7.4 (7.1–7.3 still run; Spring 7's `SpringSessionContext` needs ≥ 7.2).
+- `jboss-logging` and `jakarta.xml.bind-api` are pinned in `<dependencyManagement>` only to satisfy `dependencyConvergence` (Hibernate pulls two versions of each) — re-check them when bumping Hibernate.
+- Project version in `pom.xml` ↔ the Docker image tag (Sonar takes the version from the pom).
+- MySQL in CI (`mysql:8.4` service in `.github/workflows/build.yml`) ↔ the MySQL 8 used locally.
+
+## CI / analysis
+
+`.github/workflows/build.yml` (GitHub Actions) runs on pushes to `master`, on pull requests and on demand:
+
+- **build** job: starts a `mysql:8.4` service published on 3312 (so `jdbc.properties` works unchanged), seeds it from `database/ddl_dml.sql`, creates the `travis` user, runs `mvn clean verify` on Temurin 21, then `mvn sonar:sonar` to SonarQube Cloud. The analysis step only runs when the `SONAR_TOKEN` repository secret is available (it isn't for fork or Dependabot PRs).
+- **dependency-graph** job (pushes only): `maven-dependency-submission-action` uploads the resolved dependency tree, so Dependabot also covers transitive dependencies — without it, it only sees what `pom.xml` declares directly.
+
+Sonar uses the Maven scanner (`sonar-maven-plugin`, pinned in `pluginManagement`), configured by the `sonar.*` properties in `pom.xml` — organization `cesardl-github`, project key `org.sanmarcux.samples.mysql.person`, host `https://sonarcloud.io`. There is no `sonar-project.properties` (the Maven scanner ignores it). Sources, binaries, surefire reports and `target/site/jacoco/jacoco.xml` coverage are picked up from the build. Locally: `mvn clean verify sonar:sonar -Dsonar.token=...`, adding `-Dsonar.host.url=http://localhost:9000` for a local SonarQube server. SonarQube Cloud's Automatic Analysis must stay off for this project, or CI analysis is rejected.

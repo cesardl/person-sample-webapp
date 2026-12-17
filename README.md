@@ -1,14 +1,53 @@
 # Person Sample Webapp [![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=org.sanmarcux.samples.mysql.person&metric=alert_status)](https://sonarcloud.io/dashboard?id=org.sanmarcux.samples.mysql.person) [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=org.sanmarcux.samples.mysql.person&metric=coverage)](https://sonarcloud.io/component_measures?id=org.sanmarcux.samples.mysql.person&metric=coverage)
 
 Is an application that I implement when studiyng about Spring. 
-Now I'm using Maven and Tomcat plugin to launch the app.
+Now I'm using Maven and Tomcat to launch the app.
 
-### Running locally
+### Stack
 
-- Requires JDK 21 and Maven.
-- Needs a reachable MySQL 8 instance (a local Docker container works fine) seeded from `database/ddl_dml.sql`, matching the coordinates in `src/main/webapp/WEB-INF/jdbc.properties`.
-- Build + test: `mvn clean verify`. The resulting WAR deploys to any Servlet 6.1 container (locally via IntelliJ's SmartTomcat plugin, config under `.smarttomcat/`).
-- See `CLAUDE.md` for full build/test commands and an architecture overview.
+- Spring Framework 7.1 (plain Spring MVC, XML-configured — no Spring Boot), Hibernate ORM 7.4, Jakarta EE 11 (Servlet 6.1, JSP + JSTL 3.0)
+- Tomcat 11 (the Tomcat DBCP pool is supplied by the container), MySQL 8 via `mysql-connector-j`
+- Logging: SLF4J 2 → reload4j, configured by `src/main/resources/log4j.properties`
+- Tests: JUnit Jupiter 6, AssertJ, Spring `MockMvcTester`
+
+### Requirements
+
+- JDK 21 and Maven 3.9+ (enforced by `maven-enforcer-plugin`; the build fails fast otherwise).
+- A reachable MySQL 8 instance seeded from `database/ddl_dml.sql` (drops/recreates the `crud` schema), with the `travis` user (no password) granted on `crud`. `src/main/webapp/WEB-INF/jdbc.properties` points at `localhost:3312`, i.e. a local MySQL 8 container published on that port. The tests boot the real Spring context against this database — there is no in-memory DB.
+
+### Build and test
+
+```
+mvn clean verify                                   # enforcer rules, compile, tests, JaCoCo, WAR
+mvn test -Dtest=PersonControllersTest#indexTest    # a single test
+```
+
+The WAR (`target/person-sample-webapp.war`) deploys to a Tomcat 11 / Servlet 6.1 container (locally via IntelliJ's SmartTomcat plugin, config under `.smarttomcat/`).
+
+### CI and code analysis
+
+GitHub Actions (`.github/workflows/build.yml`) runs `mvn clean verify` against a MySQL 8.4 service container on every push to `master` and every pull request, then `mvn sonar:sonar` to send the analysis (including JaCoCo coverage) to SonarQube Cloud. On pushes to `master` it also submits the full Maven dependency tree, so Dependabot alerts on transitive dependencies too.
+
+The Sonar settings live in `pom.xml` (`sonar.*` properties); there is no `sonar-project.properties`. To analyze from your machine:
+
+```
+mvn clean verify sonar:sonar -Dsonar.token=<SonarQube Cloud token>
+mvn clean verify sonar:sonar -Dsonar.host.url=http://localhost:9000 -Dsonar.token=<local token>   # local SonarQube server
+```
+
+### Docker
+
+The image only runs the WAR, so build it first. It reaches MySQL as `mysql-v8:3306` (override with `-e JDBC_URL=...`), so run it on the same Docker network:
+
+```
+mvn clean package
+docker build -t person-sample-webapp:1.1.0 -t person-sample-webapp:latest .
+docker run -d --name person-sample-webapp --network cesardl-bridge-network -p 8080:8080 person-sample-webapp:1.1.0
+```
+
+Then open http://localhost:8080/TrainingSpringMVC/index.html.
+
+See `CLAUDE.md` for the architecture overview.
 
 ### From the author
 
