@@ -24,6 +24,17 @@ mvn test -Dtest=PersonControllersTest#indexTest    # a single test
 
 The WAR (`target/person-sample-webapp.war`) deploys to a Tomcat 11 / Servlet 6.1 container (locally via IntelliJ's SmartTomcat plugin, config under `.smarttomcat/`).
 
+### CI and code analysis
+
+GitHub Actions (`.github/workflows/build.yml`) runs `mvn clean verify` against a MySQL 8.4 service container on every push to `master` and every pull request, then `mvn sonar:sonar` to send the analysis (including JaCoCo coverage) to SonarQube Cloud. On pushes to `master` it also submits the full Maven dependency tree, so Dependabot alerts on transitive dependencies too.
+
+The Sonar settings live in `pom.xml` (`sonar.*` properties); there is no `sonar-project.properties`. To analyze from your machine:
+
+```
+mvn clean verify sonar:sonar -Dsonar.token=<SonarQube Cloud token>
+mvn clean verify sonar:sonar -Dsonar.host.url=http://localhost:9000 -Dsonar.token=<local token>   # local SonarQube server
+```
+
 ### Docker
 
 The image only runs the WAR, so build it first. It reaches MySQL as `mysql-v8:3306` (override with `-e JDBC_URL=...`), so run it on the same Docker network:

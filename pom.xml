@@ -22,6 +22,14 @@
         <hibernate.version>7.4.18.Final</hibernate.version>
         <!-- Keep in sync with the Tomcat base image in the Dockerfile. -->
         <tomcat.version>11.0.30</tomcat.version>
+
+        <!-- SonarQube Cloud, read by `mvn sonar:sonar` (project name/version,
+             sources, binaries, test and JaCoCo reports come from the build).
+             For a local SonarQube server override on the command line:
+             -Dsonar.host.url=http://localhost:9000 -Dsonar.token=... -->
+        <sonar.host.url>https://sonarcloud.io</sonar.host.url>
+        <sonar.organization>cesardl-github</sonar.organization>
+        <sonar.projectKey>org.sanmarcux.samples.mysql.person</sonar.projectKey>
     </properties>
 
     <dependencyManagement>
@@ -195,6 +203,12 @@
                 <plugin>
                     <artifactId>maven-deploy-plugin</artifactId>
                     <version>3.2.0</version>
+                </plugin>
+                <!-- Pinned here so `mvn sonar:sonar` resolves to a fixed version. -->
+                <plugin>
+                    <groupId>org.sonarsource.scanner.maven</groupId>
+                    <artifactId>sonar-maven-plugin</artifactId>
+                    <version>5.9.0.7382</version>
                 </plugin>
             </plugins>
         </pluginManagement>

@@ -56,8 +56,14 @@ SLF4J 2 bound to reload4j (the maintained Log4j 1.2 fork), configured by `src/ma
 - Spring Framework 7.x `spring-test` needs JUnit Jupiter 6.x (managed via `junit-bom`).
 - Spring 7.1 targets Hibernate ORM 7.4 (7.1–7.3 still run; Spring 7's `SpringSessionContext` needs ≥ 7.2).
 - `jboss-logging` and `jakarta.xml.bind-api` are pinned in `<dependencyManagement>` only to satisfy `dependencyConvergence` (Hibernate pulls two versions of each) — re-check them when bumping Hibernate.
-- Project version in `pom.xml` ↔ `sonar.projectVersion` in `sonar-project.properties` ↔ the Docker image tag.
+- Project version in `pom.xml` ↔ the Docker image tag (Sonar takes the version from the pom).
+- MySQL in CI (`mysql:8.4` service in `.github/workflows/build.yml`) ↔ the MySQL 8 used locally.
 
 ## CI / analysis
 
-There's no CI pipeline in the repo (Travis CI was removed). SonarCloud analyses the GitHub repo and reports into GitHub code scanning; `sonar-project.properties` carries the project metadata. Dependabot only sees direct dependencies declared in `pom.xml`, so transitive CVEs need a manual check (e.g. the OSV API).
+`.github/workflows/build.yml` (GitHub Actions) runs on pushes to `master`, on pull requests and on demand:
+
+- **build** job: starts a `mysql:8.4` service published on 3312 (so `jdbc.properties` works unchanged), seeds it from `database/ddl_dml.sql`, creates the `travis` user, runs `mvn clean verify` on Temurin 21, then `mvn sonar:sonar` to SonarQube Cloud. The analysis step only runs when the `SONAR_TOKEN` repository secret is available (it isn't for fork or Dependabot PRs).
+- **dependency-graph** job (pushes only): `maven-dependency-submission-action` uploads the resolved dependency tree, so Dependabot also covers transitive dependencies — without it, it only sees what `pom.xml` declares directly.
+
+Sonar uses the Maven scanner (`sonar-maven-plugin`, pinned in `pluginManagement`), configured by the `sonar.*` properties in `pom.xml` — organization `cesardl-github`, project key `org.sanmarcux.samples.mysql.person`, host `https://sonarcloud.io`. There is no `sonar-project.properties` (the Maven scanner ignores it). Sources, binaries, surefire reports and `target/site/jacoco/jacoco.xml` coverage are picked up from the build. Locally: `mvn clean verify sonar:sonar -Dsonar.token=...`, adding `-Dsonar.host.url=http://localhost:9000` for a local SonarQube server. SonarQube Cloud's Automatic Analysis must stay off for this project, or CI analysis is rejected.
