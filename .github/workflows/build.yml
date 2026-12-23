@@ -17,13 +17,13 @@ jobs:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
     services:
       # The tests boot the real Spring context against MySQL. Published on
-      # 3312 so src/main/webapp/WEB-INF/jdbc.properties works unchanged.
+      # 3314 so src/main/webapp/WEB-INF/jdbc.properties works unchanged.
       mysql:
-        image: mysql:8.4
+        image: mysql:9.7.4.1
         env:
           MYSQL_ROOT_PASSWORD: root
         ports:
-          - 3312:3306
+          - 3314:3306
         options: >-
           --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
           --health-interval=5s --health-timeout=5s --health-retries=20
@@ -40,8 +40,8 @@ jobs:
 
       - name: Seed test database
         run: |
-          mysql -h 127.0.0.1 -P 3312 -uroot -proot < database/ddl_dml.sql
-          mysql -h 127.0.0.1 -P 3312 -uroot -proot -e "CREATE USER 'travis'@'%' IDENTIFIED BY ''; GRANT ALL ON crud.* TO 'travis'@'%';"
+          mysql -h 127.0.0.1 -P 3314 -uroot -proot < database/ddl_dml.sql
+          mysql -h 127.0.0.1 -P 3314 -uroot -proot -e "CREATE USER 'travis'@'%' IDENTIFIED BY ''; GRANT ALL ON crud.* TO 'travis'@'%';"
 
       - name: Build and test
         run: mvn -B -ntp clean verify
@@ -63,4 +63,4 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - uses: advanced-security/maven-dependency-submission-action@v6
+      - uses: advanced-security/maven-dependency-submission-action@a64327a7329c9939cf675e458452febe1894a70c # v6.0.1

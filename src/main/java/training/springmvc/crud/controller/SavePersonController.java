@@ -31,7 +31,8 @@ public class SavePersonController {
     }
 
     @PostMapping("save.html")
-    public String handleRequest(@ModelAttribute Person person, Model model) {
+    public String handleRequest(@ModelAttribute PersonForm form, Model model) {
+        Person person = form.toPerson();
         personService.savePerson(person);
 
         model.addAttribute("title", "Update Person");
