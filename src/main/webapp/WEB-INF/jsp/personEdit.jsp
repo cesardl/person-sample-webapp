@@ -37,9 +37,9 @@
                 </tr>
                 <tr>
                     <td valign="top">Date of birth (dd-mm-yyyy)</td>
-                    <td><input type="text" name="dob_" onclick="displayDatePicker('dob_');" class="text"
+                    <td><input type="text" name="dob" onclick="displayDatePicker('dob');" class="text"
                                value="<fmt:formatDate dateStyle="full" pattern="dd-MM-yyyy" value="${person.dob}"/>"/>
-                        <a href="javascript:void(0);" onclick="displayDatePicker('dob_');"><img
+                        <a href="javascript:void(0);" onclick="displayDatePicker('dob');"><img
                                 src="style/images/calendar.png" alt="calendar" border="0"/></a>
                     </td>
                 </tr>

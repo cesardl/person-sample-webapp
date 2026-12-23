@@ -16,7 +16,7 @@ var dateFormat = defaultDateFormat;
 // Strips anything but a safe identifier before a field name is ever
 // concatenated into the HTML strings refreshDatePicker() assigns via
 // innerHTML (CodeQL js/xss-through-dom). Real field names here are
-// always simple names like "dob_", so this has no behavioral effect.
+// always simple names like "dob", so this has no behavioral effect.
 function sanitizeFieldName(name) {
   return String(name).replace(/[^A-Za-z0-9_-]/g, "");
 }

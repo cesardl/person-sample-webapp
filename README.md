@@ -6,14 +6,14 @@ Now I'm using Maven and Tomcat to launch the app.
 ### Stack
 
 - Spring Framework 7.1 (plain Spring MVC, XML-configured — no Spring Boot), Hibernate ORM 7.4, Jakarta EE 11 (Servlet 6.1, JSP + JSTL 3.0)
-- Tomcat 11 (the Tomcat DBCP pool is supplied by the container), MySQL 8 via `mysql-connector-j`
+- Tomcat 11 (the Tomcat DBCP pool is supplied by the container), MySQL 9 via `mysql-connector-j`
 - Logging: SLF4J 2 → reload4j, configured by `src/main/resources/log4j.properties`
 - Tests: JUnit Jupiter 6, AssertJ, Spring `MockMvcTester`
 
 ### Requirements
 
 - JDK 21 and Maven 3.9+ (enforced by `maven-enforcer-plugin`; the build fails fast otherwise).
-- A reachable MySQL 8 instance seeded from `database/ddl_dml.sql` (drops/recreates the `crud` schema), with the `travis` user (no password) granted on `crud`. `src/main/webapp/WEB-INF/jdbc.properties` points at `localhost:3312`, i.e. a local MySQL 8 container published on that port. The tests boot the real Spring context against this database — there is no in-memory DB.
+- A reachable MySQL 9 instance (`mysql:9.7.4.1`, the version CI uses) seeded from `database/ddl_dml.sql` (drops/recreates the `crud` schema), with the `travis` user (no password) granted on `crud`. `src/main/webapp/WEB-INF/jdbc.properties` points at `localhost:3314`, i.e. a local MySQL 9 container published on that port. The tests boot the real Spring context against this database — there is no in-memory DB.
 
 ### Build and test
 
@@ -26,7 +26,7 @@ The WAR (`target/person-sample-webapp.war`) deploys to a Tomcat 11 / Servlet 6.1
 
 ### CI and code analysis
 
-GitHub Actions (`.github/workflows/build.yml`) runs `mvn clean verify` against a MySQL 8.4 service container on every push to `master` and every pull request, then `mvn sonar:sonar` to send the analysis (including JaCoCo coverage) to SonarQube Cloud. On pushes to `master` it also submits the full Maven dependency tree, so Dependabot alerts on transitive dependencies too.
+GitHub Actions (`.github/workflows/build.yml`) runs `mvn clean verify` against a `mysql:9.7.4.1` service container on every push to `master` and every pull request, then `mvn sonar:sonar` to send the analysis (including JaCoCo coverage) to SonarQube Cloud. On pushes to `master` it also submits the full Maven dependency tree, so Dependabot alerts on transitive dependencies too.
 
 The Sonar settings live in `pom.xml` (`sonar.*` properties); there is no `sonar-project.properties`. To analyze from your machine:
 

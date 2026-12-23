@@ -3,8 +3,8 @@ package training.springmvc.crud.controller;
 import training.springmvc.crud.model.Person;
 
 import java.sql.Date;
-import java.text.ParseException;
-import java.text.SimpleDateFormat;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 
 /**
  * What personEdit.jsp posts to save.html. Request parameters are bound to
@@ -12,6 +12,8 @@ import java.text.SimpleDateFormat;
  * can be set from a request (Sonar java:S4684, mass assignment).
  */
 public class PersonForm {
+
+    private static final DateTimeFormatter DOB_FORMAT = DateTimeFormatter.ofPattern("dd-MM-yyyy");
 
     private Long id;
     private String name;
@@ -30,12 +32,10 @@ public class PersonForm {
         this.gender = gender;
     }
 
-    // The form submits the date under the field name "dob_" (the calendar
-    // widget in script/calendar.js looks fields up by name) as "dd-MM-yyyy";
-    // Spring's binder matches it to this setter by name. An unparseable or
-    // empty date fails binding, which Spring MVC answers with 400.
-    public void setDob_(String dob_) throws ParseException {
-        this.dob = new Date(new SimpleDateFormat("dd-MM-yyyy").parse(dob_).getTime());
+    // The form submits the date as "dd-MM-yyyy". An unparseable or empty date
+    // fails binding, which Spring MVC answers with 400.
+    public void setDob(String dob) {
+        this.dob = Date.valueOf(LocalDate.parse(dob, DOB_FORMAT));
     }
 
     public Person toPerson() {
