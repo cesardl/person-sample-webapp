@@ -14,15 +14,15 @@ COPY target/person-sample-webapp.war /usr/local/tomcat/webapps/TrainingSpringMVC
 # Overrides jdbc.properties: Spring's PropertySourcesPlaceholderConfigurer
 # resolves placeholders against the environment before the properties file,
 # so this env var wins over the baked-in jdbc.url without touching the WAR.
-# Default assumes this container shares a Docker network with mysql-v8 and
-# reaches it by container name on MySQL's internal port (3306, not the
-# host-published 3312). Override with `docker run -e JDBC_URL=...` as needed.
-ENV JDBC_URL=jdbc:mysql://mysql-v8:3306/crud?zeroDateTimeBehavior=convertToNull
+# host.docker.internal is the computer running Docker Desktop, where mysql-v9
+# is published on 3314. Override with `docker run -e JDBC_URL=...` as needed.
+ENV JDBC_URL=jdbc:mysql://host.docker.internal:3314/crud?sslMode=REQUIRED&zeroDateTimeBehavior=convertToNull
 
 EXPOSE 8080
-# Run on cesardl-bridge-network alongside mysql-v8, published on 8080.
+# .env holds JDBC_PASSWORD (copy .env.example). Published on this computer
+# only: other devices use https://person.lab.cesardl.dev, through Nginx.
 # No --restart policy: this is started on demand, not meant to come back
 # on its own after a Docker/host restart.
 #   docker build -t person-sample-webapp:1.1.0 -t person-sample-webapp:latest .
-#   docker run -d --name person-sample-webapp --network cesardl-bridge-network \
-#     -p 8080:8080 person-sample-webapp:1.1.0
+#   docker run -d --name person-sample-webapp --env-file .env \
+#     -p 127.0.0.1:8284:8080 person-sample-webapp:1.1.0
