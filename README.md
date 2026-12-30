@@ -52,7 +52,7 @@ docker build -t person-sample-webapp:1.1.0 -t person-sample-webapp:latest .
 docker run -d --name person-sample-webapp --env-file .env -p 127.0.0.1:8284:8080 person-sample-webapp:1.1.0
 ```
 
-Then open http://localhost:8284/TrainingSpringMVC/index.html on this computer, or https://person.lab.cesardl.dev on any device in the Tailscale network. HTTPS comes from the Nginx gateway in `Servers/https-gateway`, which expects the app on port 8284.
+Then open http://localhost:8284/TrainingSpringMVC/index.html on this computer, or https://person.lab.cesardl.dev on any device in the Tailscale network. HTTPS comes from the Nginx gateway, kept outside this repository, which expects the app on port 8284.
 
 See `CLAUDE.md` for the architecture overview.
 
