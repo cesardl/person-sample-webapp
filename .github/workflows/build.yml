@@ -15,6 +15,8 @@ jobs:
     env:
       # Not available to fork or Dependabot PRs; the analysis step is skipped then.
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      # Only for the throwaway database below.
+      JDBC_PASSWORD: ci-only
     services:
       # The tests boot the real Spring context against MySQL. Published on
       # 3314 so src/main/webapp/WEB-INF/jdbc.properties works unchanged.
@@ -41,7 +43,7 @@ jobs:
       - name: Seed test database
         run: |
           mysql -h 127.0.0.1 -P 3314 -uroot -proot < database/ddl_dml.sql
-          mysql -h 127.0.0.1 -P 3314 -uroot -proot -e "CREATE USER 'travis'@'%' IDENTIFIED BY ''; GRANT ALL ON crud.* TO 'travis'@'%';"
+          mysql -h 127.0.0.1 -P 3314 -uroot -proot -e "CREATE USER 'person'@'%' IDENTIFIED BY '$JDBC_PASSWORD' REQUIRE SSL; GRANT ALL PRIVILEGES ON crud.* TO 'person'@'%';"
 
       - name: Build and test
         run: mvn -B -ntp clean verify

@@ -1,9 +1,12 @@
 -- Schema and sample data for person-sample-webapp (MySQL 8.0+ / 9.x).
 -- Drops and recreates the `crud` database.
 --
--- The app connects as `travis` (no password, see WEB-INF/jdbc.properties); create it once as root:
---   CREATE USER IF NOT EXISTS 'travis'@'%' IDENTIFIED BY '';
---   GRANT ALL PRIVILEGES ON crud.* TO 'travis'@'%';
+-- The app has its own account, `person` (see WEB-INF/jdbc.properties). Create it once as root.
+-- Choose a password (openssl rand -hex 24) and put the same value in .env (copy .env.example):
+--   CREATE USER 'person'@'%' IDENTIFIED BY '<password>' REQUIRE SSL;
+--   GRANT ALL PRIVILEGES ON crud.* TO 'person'@'%';
+--
+-- '%' rather than 'localhost': connections into the MySQL container arrive from Docker's network.
 
 DROP DATABASE IF EXISTS crud;
 CREATE DATABASE crud CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;

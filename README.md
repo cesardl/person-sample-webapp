@@ -13,16 +13,23 @@ Now I'm using Maven and Tomcat to launch the app.
 ### Requirements
 
 - JDK 21 and Maven 3.9+ (enforced by `maven-enforcer-plugin`; the build fails fast otherwise).
-- A reachable MySQL 9 instance (`mysql:9.7.4.1`, the version CI uses) seeded from `database/ddl_dml.sql` (drops/recreates the `crud` schema), with the `travis` user (no password) granted on `crud`. `src/main/webapp/WEB-INF/jdbc.properties` points at `localhost:3314`, i.e. a local MySQL 9 container published on that port. The tests boot the real Spring context against this database — there is no in-memory DB.
+- A reachable MySQL 9 instance (`mysql:9.7.4.1`, the version CI uses) seeded from `database/ddl_dml.sql` (drops/recreates the `crud` schema), with the `person` user granted on `crud` (the script's header has the two statements). Its password goes in the `JDBC_PASSWORD` environment variable; keep it in `.env` (copy `.env.example`), which git ignores. `src/main/webapp/WEB-INF/jdbc.properties` points at `localhost:3314`, i.e. a local MySQL 9 container published on that port. The tests boot the real Spring context against this database — there is no in-memory DB.
 
 ### Build and test
+
+The tests need `JDBC_PASSWORD`. Load it from `.env` first:
+
+```
+set -a; . ./.env; set +a                                                       # Git Bash
+$env:JDBC_PASSWORD = (Get-Content .env) -match '^JDBC_PASSWORD=' -replace '^JDBC_PASSWORD='   # PowerShell
+```
 
 ```
 mvn clean verify                                   # enforcer rules, compile, tests, JaCoCo, WAR
 mvn test -Dtest=PersonControllersTest#indexTest    # a single test
 ```
 
-The WAR (`target/person-sample-webapp.war`) deploys to a Tomcat 11 / Servlet 6.1 container (locally via IntelliJ's SmartTomcat plugin, config under `.smarttomcat/`).
+The WAR (`target/person-sample-webapp.war`) deploys to a Tomcat 11 / Servlet 6.1 container (locally via IntelliJ's SmartTomcat plugin, config under `.smarttomcat/`). In IntelliJ, add `JDBC_PASSWORD` to the environment variables of the run configuration.
 
 ### CI and code analysis
 
@@ -37,15 +44,15 @@ mvn clean verify sonar:sonar -Dsonar.host.url=http://localhost:9000 -Dsonar.toke
 
 ### Docker
 
-The image only runs the WAR, so build it first. It reaches MySQL as `mysql-v8:3306` (override with `-e JDBC_URL=...`), so run it on the same Docker network:
+The image only runs the WAR, so build it first. It reaches MySQL at `host.docker.internal:3314`, the port published on this computer (override with `-e JDBC_URL=...`), and takes the password from `.env`:
 
 ```
 mvn clean package
 docker build -t person-sample-webapp:1.1.0 -t person-sample-webapp:latest .
-docker run -d --name person-sample-webapp --network cesardl-bridge-network -p 8080:8080 person-sample-webapp:1.1.0
+docker run -d --name person-sample-webapp --env-file .env -p 127.0.0.1:8284:8080 person-sample-webapp:1.1.0
 ```
 
-Then open http://localhost:8080/TrainingSpringMVC/index.html.
+Then open http://localhost:8284/TrainingSpringMVC/index.html on this computer, or https://person.lab.cesardl.dev on any device in the Tailscale network. HTTPS comes from the Nginx gateway, kept outside this repository, which expects the app on port 8284.
 
 See `CLAUDE.md` for the architecture overview.
 
